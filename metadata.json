@@ -1,0 +1,5 @@
+{
+  "name": "Concept Cruncher",
+  "description": "An application that simplifies complex topics for learners of any age. Enter a subject and an age, and get a tailored explanation, a helpful analogy, and a complexity rating.",
+  "requestFramePermissions": []
+}
