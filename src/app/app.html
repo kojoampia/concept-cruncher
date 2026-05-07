@@ -1,0 +1,379 @@
+
+<div class="min-h-screen flex flex-col font-sans">
+  <!-- Progress Bar (Subtle) -->
+  @if (state().status === 'loading' || state().status === 'quiz-loading') {
+    <div class="fixed top-0 left-0 w-full h-1 bg-yellow-400 overflow-hidden z-50">
+      <div class="h-full bg-yellow-200 animate-[progress_2s_infinite_linear] w-1/3"></div>
+    </div>
+  }
+
+  <div class="w-full max-w-4xl mx-auto px-4 py-8 md:py-12 flex-grow">
+    <!-- Header -->
+    <header class="flex justify-between items-center mb-12">
+      <div class="group cursor-pointer flex items-center gap-2" (click)="showView('main')">
+        <div class="w-10 h-10 bg-yellow-400 rounded-lg flex items-center justify-center rotate-3 group-hover:rotate-0 transition-transform duration-300 shadow-lg shadow-yellow-400/20">
+          <mat-icon class="text-zinc-950 font-bold">psychology</mat-icon>
+        </div>
+        <h1 class="text-2xl font-black tracking-tight text-white uppercase italic">Concept<span class="text-yellow-400">Cruncher</span></h1>
+      </div>
+      
+      <nav class="flex items-center gap-4 text-sm font-bold">
+        @if (currentUser(); as user) {
+          <button (click)="showView('profile')" class="flex items-center gap-2 text-zinc-400 hover:text-yellow-400 transition-colors">
+            <mat-icon class="scale-75">account_circle</mat-icon>
+            {{ user.username }}
+          </button>
+          <button (click)="handleLogout()" class="text-zinc-500 hover:text-white transition-colors">Logout</button>
+        } @else {
+          <button (click)="showView('login')" class="text-zinc-400 hover:text-white transition-colors">Login</button>
+          <button (click)="showView('signup')" class="bg-white text-zinc-950 py-2 px-5 rounded-full hover:bg-yellow-400 transition-all active:scale-95">Join</button>
+        }
+      </nav>
+    </header>
+
+    @switch (currentView()) {
+      @case ('main') {
+        <div class="space-y-12">
+          <!-- Hero Section -->
+          @if (state().status === 'idle' || state().status === 'error') {
+            <section class="text-center space-y-6 max-w-2xl mx-auto py-12">
+              <h2 class="text-5xl md:text-7xl font-black text-white leading-none tracking-tighter">
+                LEARN <span class="text-yellow-400 italic">ANYTHING</span><br>IN SECONDS.
+              </h2>
+              <p class="text-zinc-400 text-lg md:text-xl font-medium">
+                Enter a topic, set the age, and let our AI crush the complexity into simple nuggets of wisdom.
+              </p>
+              
+              <div class="card-glass border-yellow-400/20 mt-12 text-left">
+                <form [formGroup]="crunchForm" (ngSubmit)="handleSubmit()" class="space-y-8">
+                  <div class="space-y-3">
+                    <label class="text-xs font-black uppercase tracking-widest text-zinc-500 ml-1">The Subject</label>
+                    <div class="relative">
+                      <mat-icon class="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-500">search</mat-icon>
+                      <input formControlName="topic" type="text" placeholder="e.g. String Theory, Bitcoin, Photosynthesis" class="input-field pl-12 text-lg">
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="space-y-3">
+                      <label class="text-xs font-black uppercase tracking-widest text-zinc-500 ml-1 flex justify-between">
+                        Target Age 
+                        <span class="text-yellow-400 font-mono">{{ crunchForm.controls.age.value }}y/o</span>
+                      </label>
+                      <input formControlName="age" type="range" min="5" max="95" class="w-full accent-yellow-400 cursor-pointer">
+                    </div>
+
+                    <div class="space-y-3">
+                      <label class="text-xs font-black uppercase tracking-widest text-zinc-500 ml-1">Vibe / Difficulty</label>
+                      <div class="flex bg-zinc-950 p-1 rounded-xl border border-white/5">
+                        <button type="button" (click)="crunchForm.controls.difficulty.setValue('Easy')" [class.bg-zinc-800]="crunchForm.controls.difficulty.value === 'Easy'" [class.text-yellow-400]="crunchForm.controls.difficulty.value === 'Easy'" class="flex-1 py-2 text-xs font-black uppercase rounded-lg transition-all hover:bg-zinc-800/50">Chill</button>
+                        <button type="button" (click)="crunchForm.controls.difficulty.setValue('Medium')" [class.bg-zinc-800]="crunchForm.controls.difficulty.value === 'Medium'" [class.text-yellow-400]="crunchForm.controls.difficulty.value === 'Medium'" class="flex-1 py-2 text-xs font-black uppercase rounded-lg transition-all hover:bg-zinc-800/50">Normal</button>
+                        <button type="button" (click)="crunchForm.controls.difficulty.setValue('Hard')" [class.bg-zinc-800]="crunchForm.controls.difficulty.value === 'Hard'" [class.text-yellow-400]="crunchForm.controls.difficulty.value === 'Hard'" class="flex-1 py-2 text-xs font-black uppercase rounded-lg transition-all hover:bg-zinc-800/50">Deep</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  @if (state().status === 'error') {
+                    <div class="p-4 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm flex items-start gap-3">
+                      <mat-icon class="scale-75">error_outline</mat-icon>
+                      {{ state().error }}
+                    </div>
+                  }
+
+                  <button type="submit" [disabled]="crunchForm.invalid" class="btn-primary w-full flex items-center justify-center gap-2 group">
+                    <mat-icon class="group-hover:rotate-12 transition-transform">bolt</mat-icon>
+                    CRUNCH CONCEPT
+                  </button>
+                </form>
+              </div>
+            </section>
+          }
+
+          <!-- Loading State -->
+          @if (state().status === 'loading' || state().status === 'quiz-loading') {
+            <section class="flex flex-col items-center justify-center min-h-[400px] space-y-8">
+              <div class="relative">
+                <div class="w-24 h-24 border-4 border-zinc-800 border-t-yellow-400 rounded-full animate-spin"></div>
+                <mat-icon class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-yellow-400 text-4xl animate-pulse">auto_awesome</mat-icon>
+              </div>
+              <div class="text-center space-y-2">
+                <h3 class="text-3xl font-black text-white italic uppercase tracking-tighter">Crunching...</h3>
+                <p class="text-zinc-500 font-mono text-sm">Simplifying neurons | Crafting analogies | Quantizing knowledge</p>
+              </div>
+            </section>
+          }
+
+          <!-- Success State (The Breakdown) -->
+          @if (state().status === 'success' && state().data; as d) {
+            <div class="space-y-8 max-w-3xl mx-auto">
+              <div class="flex flex-col md:flex-row md:items-end justify-between border-b border-white/10 pb-8 gap-4">
+                <div class="space-y-2">
+                  <span class="text-xs font-black uppercase tracking-[0.2em] text-yellow-500">Breakdown Complete</span>
+                  <h2 class="text-5xl md:text-7xl font-black text-white leading-none uppercase tracking-tighter">
+                    {{ crunchForm.controls.topic.value }}
+                  </h2>
+                </div>
+                <div class="text-right">
+                  <div class="text-[10px] font-black uppercase text-zinc-500 mb-1">Complexity Level</div>
+                  <div class="flex items-center gap-1 justify-end">
+                    @for (i of [1,2,3,4,5]; track i) {
+                      <div class="w-8 h-1.5 rounded-full" [class.bg-yellow-400]="i <= d.complexityRating" [class.bg-zinc-800]="i > d.complexityRating"></div>
+                    }
+                  </div>
+                  <div class="text-yellow-400 font-black uppercase text-[11px] mt-1 italic tracking-widest">{{ d.ratingVerdict }}</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="card-glass md:col-span-2 space-y-4 animate-item opacity-0">
+                  <div class="flex items-center gap-2 text-yellow-400">
+                    <mat-icon>lightbulb</mat-icon>
+                    <h4 class="text-sm font-black uppercase tracking-widest">The Core Idea</h4>
+                  </div>
+                  <p class="text-xl text-zinc-200 leading-relaxed font-medium">{{ d.simpleExplanation }}</p>
+                </div>
+
+                <div class="card-glass border-l-4 border-l-yellow-400 animate-item opacity-0">
+                  <div class="flex items-center gap-2 text-zinc-400 mb-4">
+                    <mat-icon class="scale-75">compare</mat-icon>
+                    <h4 class="text-xs font-black uppercase tracking-widest">Analogy</h4>
+                  </div>
+                  <p class="text-lg text-zinc-300 italic font-serif leading-relaxed">"{{ d.analogy }}"</p>
+                </div>
+
+                <div class="card-glass animate-item opacity-0">
+                  <div class="flex items-center gap-2 text-zinc-400 mb-4">
+                    <mat-icon class="scale-75">checklist</mat-icon>
+                    <h4 class="text-xs font-black uppercase tracking-widest">Nuggets</h4>
+                  </div>
+                  <ul class="space-y-3">
+                    @for (point of d.keyPoints; track point) {
+                      <li class="flex items-start gap-3 text-zinc-300 font-medium">
+                        <div class="w-1.5 h-1.5 bg-yellow-400 rounded-full mt-2 shrink-0"></div>
+                        {{ point }}
+                      </li>
+                    }
+                  </ul>
+                </div>
+              </div>
+
+              <!-- Actions Area -->
+              <div class="flex flex-wrap gap-4 pt-8 border-t border-white/10 animate-item opacity-0">
+                <button (click)="startQuiz()" class="btn-primary flex items-center gap-2">
+                  <mat-icon>quiz</mat-icon>
+                  Test Your Brain
+                </button>
+                @if (currentUser()) {
+                  <button (click)="saveCurrentTopic()" [disabled]="state().isSaved" class="btn-secondary flex items-center gap-2 disabled:bg-green-500/20 disabled:text-green-500 disabled:border-green-500/30">
+                    <mat-icon>{{ state().isSaved ? 'check_circle' : 'bookmark' }}</mat-icon>
+                    {{ state().isSaved ? 'Saved to Profile' : 'Save Concept' }}
+                  </button>
+                }
+                <button (click)="handleShare()" class="btn-secondary flex items-center gap-2 ml-auto">
+                    <mat-icon>{{ shareState() === 'copied' ? 'done' : 'share' }}</mat-icon>
+                    {{ shareState() === 'copied' ? 'Copied' : 'Share' }}
+                </button>
+                <button (click)="reset()" class="text-zinc-500 hover:text-white font-bold p-3 transition-colors">Start Fresh</button>
+              </div>
+            </div>
+          }
+
+          <!-- Quiz View -->
+          @if (state().status === 'quiz-active' && quiz(); as q) {
+            <div class="max-w-2xl mx-auto space-y-8 animate-fade-in">
+              <div class="flex justify-between items-center text-zinc-500 font-black uppercase text-[10px] tracking-[0.3em]">
+                <span>Neural Test</span>
+                <span>Question {{ currentQuestionIndex() + 1 }} of {{ q.questions.length }}</span>
+              </div>
+              
+              @if (currentQuestion(); as qst) {
+                <div class="space-y-8">
+                  <h3 class="text-3xl font-black text-white leading-tight">{{ qst.question }}</h3>
+                  
+                  <div class="grid grid-cols-1 gap-4">
+                    @for (opt of qst.options; track opt) {
+                      <button (click)="handleAnswer(opt)" [disabled]="selectedAnswer() !== null" 
+                        class="text-left p-5 rounded-2xl border-2 transition-all duration-300 font-bold flex justify-between items-center group"
+                        [class.bg-zinc-900]="selectedAnswer() === null"
+                        [class.border-white/5]="selectedAnswer() === null"
+                        [class.hover:border-yellow-400/50]="selectedAnswer() === null"
+                        [class.bg-green-500/10]="selectedAnswer() !== null && opt === qst.correctAnswer"
+                        [class.border-green-500]="selectedAnswer() !== null && opt === qst.correctAnswer"
+                        [class.text-green-500]="selectedAnswer() !== null && opt === qst.correctAnswer"
+                        [class.bg-red-500/10]="selectedAnswer() === opt && opt !== qst.correctAnswer"
+                        [class.border-red-500]="selectedAnswer() === opt && opt !== qst.correctAnswer"
+                        [class.text-red-500]="selectedAnswer() === opt && opt !== qst.correctAnswer"
+                        [class.opacity-30]="selectedAnswer() !== null && opt !== qst.correctAnswer && selectedAnswer() !== opt">
+                        {{ opt }}
+                        @if (selectedAnswer() !== null && opt === qst.correctAnswer) {
+                          <mat-icon>check_circle</mat-icon>
+                        }
+                        @if (selectedAnswer() === opt && opt !== qst.correctAnswer) {
+                          <mat-icon>cancel</mat-icon>
+                        }
+                      </button>
+                    }
+                  </div>
+
+                  @if (selectedAnswer()) {
+                    <button (click)="nextQuestion()" class="btn-primary w-full flex items-center justify-center gap-2 animate-bounce">
+                      {{ currentQuestionIndex() === q.questions.length - 1 ? 'Finish Test' : 'Next Question' }}
+                      <mat-icon>arrow_forward</mat-icon>
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          <!-- Quiz Result View -->
+          @if (state().status === 'quiz-finished' && quiz(); as q) {
+            <div class="max-w-xl mx-auto text-center space-y-8 py-12 card-glass border-yellow-400">
+               <div class="space-y-2">
+                 <h2 class="text-6xl font-black text-white italic uppercase tracking-tighter">Knowledge Level:</h2>
+                 <p class="text-8xl font-black text-yellow-400 transition-all duration-1000">{{ (score() / q.questions.length * 100).toFixed(0) }}%</p>
+                 <p class="text-zinc-500 font-bold">{{ score() }} correct out of {{ q.questions.length }}</p>
+               </div>
+
+               @if (currentUser() && !hasSavedScoreForCurrentTopic()) {
+                 <div class="bg-zinc-950/50 p-6 rounded-2xl border border-white/5 space-y-4">
+                   <p class="font-bold text-zinc-300">Would you like to log this score in your permanent record?</p>
+                   <button (click)="saveTopicAndScore()" class="btn-secondary w-full">Commit to Profile</button>
+                 </div>
+               }
+
+               <div class="flex flex-col md:flex-row gap-4">
+                 <button (click)="restartQuiz()" class="btn-secondary flex-1">Retry Test</button>
+                 <button (click)="reset()" class="btn-primary flex-1">Next Topic</button>
+               </div>
+            </div>
+          }
+        </div>
+      }
+
+      @case ('login') {
+        <div class="max-w-md mx-auto card-glass animate-fade-in">
+          <h2 class="text-3xl font-black text-white uppercase mb-8 italic tracking-tighter">Login <span class="text-yellow-400">Back</span></h2>
+          <form [formGroup]="authForm" (ngSubmit)="handleLogin()" class="space-y-6">
+            <div class="space-y-2">
+              <label class="text-[10px] font-black uppercase text-zinc-500 tracking-widest ml-1">Username</label>
+              <input formControlName="username" type="text" class="input-field">
+            </div>
+            <div class="space-y-2">
+              <label class="text-[10px] font-black uppercase text-zinc-500 tracking-widest ml-1">Password</label>
+              <input formControlName="password" type="password" class="input-field">
+            </div>
+            @if(authError()) { <p class="text-red-400 text-xs text-center font-bold">{{ authError() }}</p> }
+            <button type="submit" class="btn-primary w-full uppercase">Enter Nexus</button>
+            <p class="text-center text-xs text-zinc-500">Don't have an account? <button type="button" (click)="showView('signup')" class="text-yellow-400 font-bold hover:underline">Sign Up</button></p>
+          </form>
+        </div>
+      }
+
+      @case ('signup') {
+        <div class="max-w-md mx-auto card-glass animate-fade-in">
+          <h2 class="text-3xl font-black text-white uppercase mb-8 italic tracking-tighter">The <span class="text-yellow-400">Network</span></h2>
+          <form [formGroup]="authForm" (ngSubmit)="handleSignup()" class="space-y-6">
+             <div class="space-y-2">
+              <label class="text-[10px] font-black uppercase text-zinc-500 tracking-widest ml-1">Choose Username</label>
+              <input formControlName="username" type="text" class="input-field">
+            </div>
+            <div class="space-y-2">
+              <label class="text-[10px] font-black uppercase text-zinc-500 tracking-widest ml-1">Secret Key (Password)</label>
+              <input formControlName="password" type="password" class="input-field">
+            </div>
+            @if(authError()) { <p class="text-red-400 text-xs text-center font-bold">{{ authError() }}</p> }
+            <button type="submit" class="btn-primary w-full uppercase">Initialize Account</button>
+            <p class="text-center text-xs text-zinc-500">Already a member? <button type="button" (click)="showView('login')" class="text-yellow-400 font-bold hover:underline">Log In</button></p>
+          </form>
+        </div>
+      }
+
+      @case ('profile') {
+        <div class="max-w-4xl mx-auto space-y-8 animate-fade-in">
+          <div class="flex justify-between items-end border-b border-white/5 pb-8">
+            <h2 class="text-4xl font-black text-white uppercase tracking-tighter italic">Knowledge <span class="text-yellow-400">Vault</span></h2>
+            <div class="text-right">
+              <div class="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Active Crunches</div>
+              <div class="text-2xl font-black text-white tracking-tighter">{{ currentUser()?.savedTopics?.length || 0 }}</div>
+            </div>
+          </div>
+
+          @if(currentUser()?.savedTopics?.length === 0) {
+            <div class="text-center py-24 card-glass border-dashed">
+              <mat-icon class="text-zinc-700 text-6xl mb-4">history</mat-icon>
+              <p class="text-zinc-500 font-bold mb-6">Your vault is currently empty.</p>
+              <button (click)="showView('main')" class="btn-secondary">Go Crunch Some Stuff</button>
+            </div>
+          } @else {
+            <div class="grid grid-cols-1 gap-4">
+              @for(st of currentUser()?.savedTopics; track st; let i = $index) {
+                <div class="card-glass hover:border-yellow-400/30 transition-all group">
+                  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 cursor-pointer" (click)="toggleTopic(i)">
+                    <div class="space-y-1">
+                      <div class="flex items-center gap-2">
+                        <h3 class="text-2xl font-black text-white uppercase tracking-tight">{{ st.topic }}</h3>
+                        @if (st.completed) {
+                          <mat-icon class="text-green-500 scale-75">verified</mat-icon>
+                        }
+                      </div>
+                      <div class="flex items-center gap-4 text-[10px] font-black uppercase text-zinc-500 tracking-widest">
+                        <span>Age: {{ st.age }}</span>
+                        <span>Diff: {{ st.difficulty }}</span>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-6">
+                      @if (st.quizScore) {
+                        <div class="text-right">
+                          <div class="text-[8px] font-black text-zinc-600 uppercase mb-1">Score</div>
+                          <div class="text-lg font-black text-yellow-400 leading-none tracking-tighter">{{ st.quizScore }}</div>
+                        </div>
+                      }
+                      <mat-icon [class.rotate-180]="expandedTopicIndex() === i" class="text-zinc-700 group-hover:text-zinc-300 transition-all">expand_more</mat-icon>
+                    </div>
+                  </div>
+
+                  @if (expandedTopicIndex() === i) {
+                    <div class="mt-8 pt-8 border-t border-white/5 space-y-8 animate-fade-in">
+                      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="md:col-span-2 space-y-6">
+                          <div class="space-y-2">
+                            <h4 class="text-[10px] font-black uppercase text-yellow-500 tracking-widest">The Breakdown</h4>
+                            <p class="text-zinc-300 font-medium leading-relaxed">{{ st.breakdown.simpleExplanation }}</p>
+                          </div>
+                          <div class="space-y-2">
+                            <h4 class="text-[10px] font-black uppercase text-yellow-500 tracking-widest">Analogy</h4>
+                            <p class="text-zinc-400 italic font-serif leading-relaxed">"{{ st.breakdown.analogy }}"</p>
+                          </div>
+                        </div>
+                        <div class="card-glass border-white/5 border-none bg-zinc-950/50 p-4 space-y-6">
+                          <div class="space-y-4">
+                            <h4 class="text-[10px] font-black uppercase text-yellow-500 tracking-widest">My Progress</h4>
+                            <div class="flex items-center gap-3">
+                              <input type="checkbox" [id]="'comp-' + i" [checked]="st.completed" (change)="updateTopicCompletion(i, $any($event).target.checked)" class="w-5 h-5 accent-yellow-400 bg-zinc-900 border-white/10 rounded">
+                              <label [for]="'comp-' + i" class="text-sm font-bold text-zinc-400 cursor-pointer">Mastered</label>
+                            </div>
+                          </div>
+                          <div class="space-y-3">
+                            <label class="text-[10px] font-black uppercase text-zinc-500 tracking-widest block">Personal Notes</label>
+                            <textarea [value]="st.notes" (change)="updateTopicNote(i, $any($event).target.value)" placeholder="Reflections..." rows="4" class="w-full bg-zinc-900 border border-white/10 rounded-xl p-3 text-sm outline-none focus:border-yellow-400 transition-colors"></textarea>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Footer -->
+  <footer class="py-12 border-t border-white/5 text-center mt-auto">
+    <div class="text-[10px] font-black uppercase tracking-[0.4em] text-zinc-700 mb-2 italic">Neural Processing Node: AIS-PROD-2026</div>
+    <div class="text-zinc-800 text-[8px] uppercase tracking-widest">Powering education for the curious human.</div>
+  </footer>
+</div>

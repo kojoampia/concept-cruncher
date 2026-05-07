@@ -1,9 +1,11 @@
 
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { GeminiService, SubjectBreakdown, Quiz } from './services/gemini.service';
-import { AuthService, SavedTopic } from './services/auth.service';
+import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
+import { GeminiService, SubjectBreakdown, Quiz } from '../services/gemini.service';
+import { AuthService, SavedTopic } from '../services/auth.service';
+import { animate, stagger } from 'motion';
 
 type ComponentState = {
   status: 'idle' | 'loading' | 'success' | 'error' | 'quiz-loading' | 'quiz-active' | 'quiz-finished';
@@ -16,21 +18,34 @@ type View = 'main' | 'login' | 'signup' | 'profile';
 
 @Component({
   selector: 'app-root',
-  templateUrl: './app.component.html',
+  templateUrl: './app.html',
+  styleUrls: ['./app.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule]
+  imports: [CommonModule, ReactiveFormsModule, MatIconModule],
+  host: {
+    class: 'block'
+  }
 })
-export class AppComponent implements OnInit {
+export class App implements OnInit {
   private geminiService = inject(GeminiService);
   authService = inject(AuthService);
 
   // View state
   currentView = signal<View>('main');
 
+  // Forms
+  crunchForm = new FormGroup({
+    topic: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    age: new FormControl(12, { nonNullable: true, validators: [Validators.required, Validators.min(5), Validators.max(95)] }),
+    difficulty: new FormControl<'Easy' | 'Medium' | 'Hard'>('Medium', { nonNullable: true })
+  });
+
+  authForm = new FormGroup({
+    username: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    password: new FormControl('', { nonNullable: true, validators: [Validators.required] })
+  });
+
   // Core app state
-  topic = signal('');
-  age = signal(12);
-  difficulty = signal<'Easy' | 'Medium' | 'Hard'>('Medium');
   state = signal<ComponentState>({ status: 'idle' });
   shareState = signal<'idle' | 'copied'>('idle');
 
@@ -40,9 +55,7 @@ export class AppComponent implements OnInit {
   score = signal(0);
   selectedAnswer = signal<string | null>(null);
 
-  // Auth form state
-  authUsername = signal('');
-  authPassword = signal('');
+  // Auth/View feedback
   authError = signal<string | null>(null);
 
   // Profile state
@@ -55,35 +68,47 @@ export class AppComponent implements OnInit {
   hasSavedScoreForCurrentTopic = computed(() => {
     const user = this.currentUser();
     if (!user) return false;
-    const currentTopicName = this.topic();
+    const currentTopicName = this.crunchForm.controls.topic.value;
     const savedTopic = user.savedTopics.find(t => t.topic.toLowerCase() === currentTopicName.toLowerCase());
     return !!savedTopic?.quizScore;
   });
 
-  // For the template to use Array constructor
   Array = Array;
 
   ngOnInit(): void {
+    // Check on initial load
     this.handleInitialUrlShare();
+    
+    // Also listen for hash changes if the user navigates while the app is open
+    window.addEventListener('hashchange', () => this.handleInitialUrlShare());
   }
 
   private handleInitialUrlShare(): void {
     try {
       const hash = window.location.hash;
+      console.log('Checking for shared content in hash:', hash);
+      
       if (hash.startsWith('#share?')) {
-        const params = new URLSearchParams(hash.substring(7)); // Remove #share?
+        const params = new URLSearchParams(hash.substring(7));
         const topic = params.get('topic');
         const age = params.get('age');
         const difficulty = params.get('difficulty') as 'Easy' | 'Medium' | 'Hard' | null;
 
         if (topic && age && difficulty) {
-          this.topic.set(topic);
-          this.age.set(parseInt(age, 10));
-          this.difficulty.set(difficulty);
-          this.handleSubmit();
+          console.log('Shared content found! Auto-crunching:', { topic, age, difficulty });
+          this.crunchForm.patchValue({
+            topic,
+            age: parseInt(age, 10),
+            difficulty
+          });
           
-          // Clean the URL
-          history.replaceState(null, '', ' ');
+          // Use a small timeout to ensure the UI has transitioned or is ready
+          setTimeout(() => {
+            this.handleSubmit();
+          }, 100);
+          
+          // Clean up the URL hash without reloading
+          history.replaceState(null, '', window.location.pathname);
         }
       }
     } catch (e) {
@@ -92,17 +117,29 @@ export class AppComponent implements OnInit {
   }
 
   async handleSubmit(): Promise<void> {
-    if (!this.topic().trim()) {
-      this.state.set({ status: 'error', error: 'Please enter a topic.' });
+    if (this.crunchForm.invalid) {
+      this.state.set({ status: 'error', error: 'Please enter a valid topic and age.' });
       return;
     }
+    
+    const { topic, age, difficulty } = this.crunchForm.getRawValue();
     this.state.set({ status: 'loading' });
 
     try {
-      const resultText = await this.geminiService.getSubjectBreakdown(this.topic(), this.age(), this.difficulty());
-      const sanitizedJson = resultText.replace(/^```json\s*|```\s*$/g, '');
-      const parsedResult: SubjectBreakdown = JSON.parse(sanitizedJson);
-      this.state.set({ status: 'success', data: parsedResult, isSaved: false });
+      const result = await this.geminiService.getSubjectBreakdown(topic, age, difficulty);
+      this.state.set({ status: 'success', data: result, isSaved: false });
+      
+      // Animate entry
+      setTimeout(() => {
+        const elements = document.querySelectorAll('.animate-item');
+        if (elements.length) {
+          animate(
+            elements,
+            { opacity: [0, 1], y: [20, 0] },
+            { delay: stagger(0.1), duration: 0.6, ease: "easeOut" }
+          );
+        }
+      }, 0);
     } catch (error) {
       this.handleError(error, 'Could not process the topic.');
     }
@@ -112,14 +149,14 @@ export class AppComponent implements OnInit {
     this.state.set({ status: 'quiz-loading' });
     this.resetQuizState();
 
-    try {
-      const resultText = await this.geminiService.getQuizForTopic(this.topic(), this.age(), this.difficulty());
-      const sanitizedJson = resultText.replace(/^```json\s*|```\s*$/g, '');
-      const parsedResult: Quiz = JSON.parse(sanitizedJson);
-      
-      if (!parsedResult.questions || parsedResult.questions.length === 0) throw new Error("The generated quiz has no questions.");
+    const { topic, age, difficulty } = this.crunchForm.getRawValue();
 
-      this.quiz.set(parsedResult);
+    try {
+      const result = await this.geminiService.getQuizForTopic(topic, age, difficulty);
+      
+      if (!result.questions || result.questions.length === 0) throw new Error("The generated quiz has no questions.");
+
+      this.quiz.set(result);
       this.state.set({ status: 'quiz-active' });
     } catch (error) {
       this.handleError(error, 'Could not generate a quiz for this topic.');
@@ -150,25 +187,27 @@ export class AppComponent implements OnInit {
   }
 
   reset(): void {
-    this.topic.set('');
-    this.age.set(12);
-    this.difficulty.set('Medium');
+    this.crunchForm.reset({
+      topic: '',
+      age: 12,
+      difficulty: 'Medium'
+    });
     this.state.set({ status: 'idle' });
     this.quiz.set(null);
     this.resetQuizState();
   }
 
-  // --- Auth Methods ---
   showView(view: View): void {
     this.authError.set(null);
-    this.authUsername.set('');
-    this.authPassword.set('');
+    this.authForm.reset();
     this.currentView.set(view);
-    if (view === 'main') this.reset();
+    if (view === 'main' && this.state().status !== 'success') this.reset();
   }
 
   handleLogin(): void {
-    const success = this.authService.login(this.authUsername(), this.authPassword());
+    if (this.authForm.invalid) return;
+    const { username, password } = this.authForm.getRawValue();
+    const success = this.authService.login(username, password);
     if (success) {
       this.showView('main');
     } else {
@@ -177,7 +216,9 @@ export class AppComponent implements OnInit {
   }
 
   handleSignup(): void {
-    const success = this.authService.signup(this.authUsername(), this.authPassword());
+    if (this.authForm.invalid) return;
+    const { username, password } = this.authForm.getRawValue();
+    const success = this.authService.signup(username, password);
     if (success) {
       this.showView('main');
     } else {
@@ -190,14 +231,14 @@ export class AppComponent implements OnInit {
     this.showView('main');
   }
 
-  // --- Topic Saving & Profile Methods ---
   saveCurrentTopic(): void {
     const currentState = this.state();
     if (currentState.status === 'success' && currentState.data) {
+      const { topic, age, difficulty } = this.crunchForm.getRawValue();
       const topicToSave: SavedTopic = {
-        topic: this.topic(),
-        age: this.age(),
-        difficulty: this.difficulty(),
+        topic,
+        age,
+        difficulty,
         breakdown: currentState.data,
         notes: '',
         completed: false
@@ -212,10 +253,11 @@ export class AppComponent implements OnInit {
     const currentQuiz = this.quiz();
 
     if (currentState.data && currentQuiz) {
+        const { topic, age, difficulty } = this.crunchForm.getRawValue();
         const topicToSave: SavedTopic = {
-            topic: this.topic(),
-            age: this.age(),
-            difficulty: this.difficulty(),
+            topic,
+            age,
+            difficulty,
             breakdown: currentState.data,
             notes: '',
             completed: false,
@@ -239,13 +281,14 @@ export class AppComponent implements OnInit {
   }
 
   async handleShare(): Promise<void> {
-    const shareUrl = `${window.location.origin}${window.location.pathname}#share?topic=${encodeURIComponent(this.topic())}&age=${this.age()}&difficulty=${this.difficulty()}`;
+    const { topic, age, difficulty } = this.crunchForm.getRawValue();
+    const shareUrl = `${window.location.origin}${window.location.pathname}#share?topic=${encodeURIComponent(topic)}&age=${age}&difficulty=${difficulty}`;
 
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `Concept Cruncher: ${this.topic()}`,
-          text: `Check out this explanation of "${this.topic()}" simplified for a ${this.age()}-year-old.`,
+          title: `Concept Cruncher: ${topic}`,
+          text: `Check out this explanation of "${topic}" simplified for a ${age}-year-old.`,
           url: shareUrl,
         });
       } catch (error) {
@@ -262,7 +305,6 @@ export class AppComponent implements OnInit {
     }
   }
 
-  // --- Private Helpers ---
   private resetQuizState(): void {
     this.score.set(0);
     this.currentQuestionIndex.set(0);
@@ -271,7 +313,7 @@ export class AppComponent implements OnInit {
 
   private handleError(error: unknown, contextMessage: string): void {
     console.error('Error:', error);
-    const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-    this.state.set({ status: 'error', error: `Sorry, something went wrong. ${contextMessage} Details: ${errorMessage}` });
+    this.state.set({ status: 'error', error: `Cruncher encountered a hiccup. ${contextMessage}` });
   }
 }
+

@@ -2,10 +2,6 @@
 import { Injectable } from '@angular/core';
 import { GoogleGenAI, Type } from '@google/genai';
 
-// This is a placeholder for the API key. In a real application,
-// this would be handled securely and not hardcoded.
-declare var process: any;
-
 export interface SubjectBreakdown {
   complexityRating: number;
   ratingVerdict: string;
@@ -28,106 +24,81 @@ export interface Quiz {
   providedIn: 'root'
 })
 export class GeminiService {
-  private genAI: GoogleGenAI;
+  private ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
 
-  constructor() {
-    // IMPORTANT: This relies on a globally available `process.env.API_KEY`.
-    // The Applet environment is responsible for providing this.
-    if (typeof process === 'undefined' || !process.env?.API_KEY) {
-      console.error("API_KEY environment variable not found.");
-      // In a real app, you might want to disable the service or throw a more specific error.
-      // For this example, we'll proceed, but API calls will fail.
-      this.genAI = {} as GoogleGenAI; // Assign a dummy object to prevent constructor failure
-    } else {
-       this.genAI = new GoogleGenAI({ apiKey: process.env.API_KEY });
-    }
-  }
+  async getSubjectBreakdown(topic: string, age: number, difficulty: 'Easy' | 'Medium' | 'Hard'): Promise<SubjectBreakdown> {
+    const model = 'gemini-3-flash-preview';
+    const systemInstruction = `You are an expert educator who specializes in simplifying complex concepts for different age groups. 
+Your goal is to provide a breakdown that is 100% accurate but perfectly tailored to the learner's intellectual level.`;
 
-  async getSubjectBreakdown(topic: string, age: number, difficulty: 'Easy' | 'Medium' | 'Hard'): Promise<string> {
-    if (!this.genAI.models) {
-      throw new Error("Gemini AI client is not initialized. Is the API key missing?");
-    }
+    const prompt = `Topic: "${topic}"
+Target Age: ${age} years old
+Difficulty Level: ${difficulty}
 
-    const model = 'gemini-2.5-flash';
-    const prompt = `Explain the topic of "${topic}" in a way that a ${age}-year-old can easily understand. The explanation should be at a "${difficulty}" difficulty level. Provide a simple explanation, a relatable analogy, and 3-5 key takeaway points. Also, give a complexity rating from 1 to 5, where 1 is very easy and 5 is very difficult for this age and difficulty, along with a short verdict for that rating (e.g., "Easy Peasy", "A Bit Tricky", "Challenging").`;
+Tasks:
+1. Provide a "complexityRating" (1-5) for this topic relative to the target age.
+2. Provide a "ratingVerdict" (short punchy phrase like "Easy Peasy", "Mind-Bending", etc.).
+3. Provide a "simpleExplanation" (1-3 paragraphs) avoiding jargon unless explained.
+4. Provide a relatable "analogy" (starting with "It's like...").
+5. Provide exactly 3-5 "keyPoints" as takeaway bullets.
 
-    const breakdownSchema = {
+Return ONLY JSON.`;
+
+    const responseSchema = {
       type: Type.OBJECT,
       properties: {
-        complexityRating: {
-          type: Type.INTEGER,
-          description: 'A rating from 1 to 5 on how complex this topic is for the specified age.'
-        },
-        ratingVerdict: {
-          type: Type.STRING,
-          description: 'A short verdict for the complexity rating, e.g., "Easy Peasy", "A Bit Tricky", "Challenging".'
-        },
-        simpleExplanation: {
-          type: Type.STRING,
-          description: 'The main explanation of the topic, simplified for the target age.'
-        },
-        analogy: {
-          type: Type.STRING,
-          description: 'A simple, relatable analogy to help understand the concept.'
-        },
+        complexityRating: { type: Type.INTEGER },
+        ratingVerdict: { type: Type.STRING },
+        simpleExplanation: { type: Type.STRING },
+        analogy: { type: Type.STRING },
         keyPoints: {
           type: Type.ARRAY,
-          items: {
-            type: Type.STRING
-          },
-          description: 'A list of 3-5 key takeaway points.'
+          items: { type: Type.STRING }
         }
       },
       required: ['complexityRating', 'ratingVerdict', 'simpleExplanation', 'analogy', 'keyPoints']
     };
 
     try {
-      const response = await this.genAI.models.generateContent({
-        model: model,
+      const response = await this.ai.models.generateContent({
+        model,
         contents: prompt,
         config: {
+          systemInstruction,
           responseMimeType: 'application/json',
-          responseSchema: breakdownSchema,
-          temperature: 0.5,
+          responseSchema,
+          temperature: 0.7,
         }
       });
-      return response.text;
+
+      return JSON.parse(response.text);
     } catch (error) {
       console.error('Gemini API Error:', error);
-      throw new Error('Failed to fetch data from the AI model.');
+      throw new Error('Cruncher could not process this concept. Please try again.');
     }
   }
 
-  async getQuizForTopic(topic: string, age: number, difficulty: 'Easy' | 'Medium' | 'Hard'): Promise<string> {
-    if (!this.genAI.models) {
-      throw new Error("Gemini AI client is not initialized. Is the API key missing?");
-    }
-    
-    const model = 'gemini-2.5-flash';
-    const prompt = `Based on the topic of "${topic}" for a ${age}-year-old, create a multiple-choice quiz with 3 questions to test their understanding. The questions should be at a "${difficulty}" difficulty level. Each question should have 4 options, and one must be the correct answer. The questions should be based on the core concepts of the topic, simplified for that age and difficulty.`;
+  async getQuizForTopic(topic: string, age: number, difficulty: 'Easy' | 'Medium' | 'Hard'): Promise<Quiz> {
+    const model = 'gemini-3-flash-preview';
+    const systemInstruction = `You are a quiz master. Create a fun, engaging, and educational quiz for a ${age}-year-old about "${topic}".`;
 
-    const quizSchema = {
+    const prompt = `Create a 3-question multiple choice quiz for a ${age}-year-old on the topic: "${topic}". Difficulty should be ${difficulty}.
+Return ONLY JSON.`;
+
+    const responseSchema = {
       type: Type.OBJECT,
       properties: {
         questions: {
           type: Type.ARRAY,
-          description: "An array of 3 quiz questions.",
           items: {
             type: Type.OBJECT,
             properties: {
-              question: {
-                type: Type.STRING,
-                description: "The question text."
-              },
+              question: { type: Type.STRING },
               options: {
                 type: Type.ARRAY,
-                description: "An array of 4 possible answers (strings).",
                 items: { type: Type.STRING }
               },
-              correctAnswer: {
-                type: Type.STRING,
-                description: "The correct answer, which must exactly match one of the strings in the 'options' array."
-              }
+              correctAnswer: { type: Type.STRING }
             },
             required: ["question", "options", "correctAnswer"]
           }
@@ -137,19 +108,22 @@ export class GeminiService {
     };
 
     try {
-      const response = await this.genAI.models.generateContent({
-        model: model,
+      const response = await this.ai.models.generateContent({
+        model,
         contents: prompt,
         config: {
+          systemInstruction,
           responseMimeType: 'application/json',
-          responseSchema: quizSchema,
+          responseSchema,
           temperature: 0.7,
         }
       });
-      return response.text;
+
+      return JSON.parse(response.text);
     } catch (error) {
-      console.error('Gemini API Error during quiz generation:', error);
-      throw new Error('Failed to generate quiz from the AI model.');
+      console.error('Gemini API Error (Quiz):', error);
+      throw new Error('Failed to generate a quiz. Try crunching the topic again.');
     }
   }
 }
+

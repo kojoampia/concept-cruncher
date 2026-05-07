@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    @apply bg-zinc-950 text-zinc-100 font-sans antialiased selection:bg-yellow-500/30;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-yellow-400 text-zinc-950 font-bold py-3 px-6 rounded-xl hover:bg-yellow-300 active:scale-95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-yellow-400/20;
+  }
+  
+  .btn-secondary {
+    @apply bg-zinc-800 text-zinc-100 font-bold py-3 px-6 rounded-xl hover:bg-zinc-700 active:scale-95 transition-all duration-200 shadow-lg shadow-black/20;
+  }
+
+  .card-glass {
+    @apply bg-zinc-900/50 backdrop-blur-md border border-white/10 rounded-2xl p-6 shadow-2xl;
+  }
+
+  .input-field {
+    @apply w-full bg-zinc-900 border border-white/10 rounded-xl px-4 py-3 focus:ring-2 focus:ring-yellow-400 focus:border-transparent transition-all outline-none text-zinc-100 placeholder:text-zinc-500;
+  }
+}
+
+/* Custom animations */
+@keyframes progress {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+@keyframes crunch {
+  0% { transform: scale(1); filter: blur(0px); }
+  50% { transform: scale(0.98); filter: blur(1px); }
+  100% { transform: scale(1); filter: blur(0px); }
+}
+
+.animate-crunch {
+  animation: crunch 2s infinite ease-in-out;
+}
