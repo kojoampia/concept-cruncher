@@ -1,20 +1,50 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Concept Cruncher
 
-# Run and deploy your AI Studio app
+An educational application that simplifies complex topics for learners of any age. Concept Cruncher takes a subject and a target age as input and provides a tailored explanation, a helpful analogy, and a complexity rating. It aims to make any topic accessible to anyone.
 
-This contains everything you need to run your app locally.
+## Features
 
-View your app in AI Studio: https://ai.studio/apps/3f7dc464-f431-47f6-8855-7e92fcb26200
+- **Topic Simplification:** Processing complex subjects into age-appropriate explanations.
+- **Analogy Generation:** Creating relatable analogies to aid understanding.
+- **Complexity Assessment:** Rating the inherent difficulty of a topic.
 
-## Run Locally
+## Tech Stack
 
-**Prerequisites:**  Node.js
+- **Frontend:** [Angular](https://angular.io/)
+- **AI Integration:** [Gemini API](https://ai.google.dev/) (via `@google/genai`)
+- **Styling:** CSS & Tailwind CSS
 
+## Getting Started
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+### Prerequisites
+
+- [Node.js](https://nodejs.org/)
+
+### Installation
+
+1. Clone the repository.
+2. Install dependencies:
+   ```bash
+   npm install
+   ```
+3. Set up your API key:
+   Create a `.env.local` file and add your Gemini API key:
+   ```env
+   GEMINI_API_KEY=your_api_key_here
+   ```
+
+### Running the App
+
+Start the development server:
+```bash
+npm run dev
+```
+
+The application will be available at `http://localhost:4200` (or the port indicated by the CLI).
+
+## Project Structure
+
+- `src/app/`: Angular components and application logic.
+- `src/services/`: Services for AI integration (Gemini) and authentication.
+- `src/styles.css`: Global styles.
+- `GEMINI.md`: Project-specific instructions and architecture overview.
